@@ -35,14 +35,15 @@ void init_screen(void) {
 
 void draw_board(Point food, int length, int win_length) {
     for (int x = 0; x <= PIT_WIDTH + 1; x++) {
-        mvaddch(0, x, '#');
-        mvaddch(PIT_HEIGHT + 1, x, '#');
+        mvaddstr(0, x * 2, "##");
+        mvaddstr(PIT_HEIGHT + 1, x * 2, "##");
     }
     for (int y = 0; y <= PIT_HEIGHT + 1; y++) {
-        mvaddch(y, 0, '#');
-        mvaddch(y, PIT_WIDTH + 1, '#');
+        mvaddstr(y, 0, "##");
+        mvaddstr(y, (PIT_WIDTH + 1) * 2, "##");
     }
-    mvaddch(food.y, food.x, '*');
+
+    mvaddstr(food.y, food.x * 2, "**");
     mvprintw(PIT_HEIGHT + 3, 0, "Length: %d / %d (Win)", length, win_length);
     mvprintw(PIT_HEIGHT + 4, 0, "Controls: Arrow keys or WASD, Q to quit");
 }
@@ -145,9 +146,10 @@ int check_game_state(const Point snake[], int length, int win_length) {
 
 
 void draw_snake(const Point snake[], int length) {
-    mvaddch(snake[0].y, snake[0].x, 'O');
+    mvaddstr(snake[0].y, snake[0].x * 2, "()");
+
     for (int i = 1; i < length; i++) {
-        mvaddch(snake[i].y, snake[i].x, 'o');
+        mvaddstr(snake[i].y, snake[i].x * 2, "[]");
     }
 }
 
@@ -169,6 +171,11 @@ int main(void) {
 
     while (running) {
         handle_input(&dir, &running);
+
+        if (!running) {
+            break;
+        }
+
         update_snake(snake, &length, dir, &food, &ate_food);
         status = check_game_state(snake, length, win_length);
 
