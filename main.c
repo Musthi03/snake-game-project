@@ -209,6 +209,8 @@ int main(void) {
         mvprintw(5, 5, "YOU WIN! Reached target length %d.", length);
     } else if (status == -1) {
         mvprintw(5, 5, "GAME OVER! Final length: %d.", length);
+    } else {
+        mvprintw(5, 5, "Game ended. Final length: %d.", length);
     }
     mvprintw(7, 5, "Press any key to exit...");
     refresh();
