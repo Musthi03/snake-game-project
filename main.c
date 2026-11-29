@@ -177,6 +177,11 @@ int main(void) {
     init_snake(snake, &length, &dir);
     spawn_food(&food, snake, length);
 
+    draw_board(food, length, win_length);
+    draw_snake(snake, length);
+    refresh();
+    usleep(SPEED_US);
+
     while (running) {
         handle_input(&dir, &running);
 
