@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <time.h>
 #include <unistd.h>
+#include <stdio.h>
 
 #define PIT_WIDTH 20
 #define PIT_HEIGHT 20
@@ -166,6 +167,13 @@ int main(void) {
 
     srand((unsigned int)time(NULL));
     init_screen();
+
+    if (LINES < PIT_HEIGHT + 5 || COLS < (PIT_WIDTH +2) * 2) {
+        endwin();
+        printf("Terminal is too small. Please enlarge your terminal.\n");
+        return 1;
+    }
+
     init_snake(snake, &length, &dir);
     spawn_food(&food, snake, length);
 
