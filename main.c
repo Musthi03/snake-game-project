@@ -179,7 +179,7 @@ int main(void) {
         update_snake(snake, &length, dir, &food, &ate_food);
         status = check_game_state(snake, length, win_length);
 
-        clear();
+        erase();
         draw_board(food, length, win_length);
         draw_snake(snake, length);
         refresh();
