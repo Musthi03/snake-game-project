@@ -9,7 +9,10 @@
 #define PIT_HEIGHT 20
 #define INITIAL_LENGTH 3
 #define MAX_LENGTH 400
-#define SPEED_US 150000
+#define EASY_SPEED 150000
+#define NORMAL_SPEED 110000
+#define HARD_SPEED 80000
+#define DEMON_SPEED 50000
 
 typedef struct {
     int x;
@@ -155,8 +158,9 @@ void draw_snake(const Point snake[], int length) {
 }
 
 /*
-* Displays the main menu and handles player selection.
-*/
+ * Primary Author: Ashton Rader
+ * Displays the main menu and handles player selection.
+ */
 bool main_menu(void) {
     nodelay(stdscr, FALSE);
 
@@ -184,6 +188,43 @@ bool main_menu(void) {
 }
 
 
+/*
+ * Primary Author: Ashton Rader
+ * Allows the player to select difficulty / movement speed
+ */
+int select_difficulty(void) {
+    nodelay(stdscr, FALSE);
+
+    clear();
+    mvprintw(2, 13, "SELECT DIFFICULTY");
+    mvprintw(5, 16, "1. Easy");
+    mvprintw(6, 16, "2. Normal");
+    mvprintw(7, 16, "3. Hard");
+    mvprintw(8, 16, "4. DEMON");
+    mvprintw(10, 9, "Press 1, 2, 3, or 4 to select.");
+    refresh();
+
+    while(true) {
+        int choice = getch();
+
+        if (choice == '1') {
+            return EASY_SPEED;
+        }
+
+        if (choice == '2') {
+            return NORMAL_SPEED;
+        }
+
+        if (choice == '3') {
+            return HARD_SPEED;
+        }
+
+        if (choice == '4') {
+            return DEMON_SPEED;
+        }
+    }
+}
+
 int main(void) {
     Point snake[MAX_LENGTH];
     Point food;
@@ -207,13 +248,18 @@ int main(void) {
         endwin();
         return 0;
     }
+
+    int speed = select_difficulty();
+    nodelay(stdscr, TRUE);
+    clear();
+
     init_snake(snake, &length, &dir);
     spawn_food(&food, snake, length);
 
     draw_board(food, length, win_length);
     draw_snake(snake, length);
     refresh();
-    usleep(SPEED_US);
+    usleep(speed);
 
     while (running) {
         handle_input(&dir, &running);
@@ -233,7 +279,7 @@ int main(void) {
         if (status != 0) {
             break;
         }
-        usleep(SPEED_US);
+        usleep(speed);
     }
 
     nodelay(stdscr, FALSE);
