@@ -154,6 +154,35 @@ void draw_snake(const Point snake[], int length) {
     }
 }
 
+/*
+* Displays the main menu and handles player selection.
+*/
+bool main_menu(void) {
+    nodelay(stdscr, FALSE);
+
+    clear();
+    mvprintw(2, 17, "SNAKE");
+    mvprintw(4, 16, "[][][]()");
+    mvprintw(7, 16, "1. Play");
+    mvprintw(8, 16, "2. Quit");
+    mvprintw(11, 9, "Press 1 or 2 to select.");
+    refresh();
+
+    while(true) {
+        int choice = getch();
+
+        if(choice == '1') {
+            nodelay(stdscr, TRUE);
+            clear();
+            return true;
+        }
+
+        if (choice == '2') {
+            return false;
+        }
+    }
+}
+
 
 int main(void) {
     Point snake[MAX_LENGTH];
@@ -174,6 +203,10 @@ int main(void) {
         return 1;
     }
 
+    if (!main_menu()) {
+        endwin();
+        return 0;
+    }
     init_snake(snake, &length, &dir);
     spawn_food(&food, snake, length);
 
