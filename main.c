@@ -29,6 +29,17 @@ typedef enum {
 
 void init_screen(void) {
     initscr();
+    start_color();
+    use_default_colors();
+
+    //defines color pairs
+    init_pair(1, COLOR_GREEN, -1);
+    init_pair(2, COLOR_YELLOW, -1);
+    init_pair(3, COLOR_BLUE, -1);
+    init_pair(4, COLOR_WHITE, -1);
+    init_pair(5, COLOR_MAGENTA, -1);
+    init_pair(6, COLOR_RED, -1);
+    
     cbreak();
     noecho();
     curs_set(0);
@@ -38,16 +49,24 @@ void init_screen(void) {
 
 
 void draw_board(Point food, int length, int win_length) {
+    attron(COLOR_PAIR(3));
+
     for (int x = 0; x <= PIT_WIDTH + 1; x++) {
         mvaddstr(0, x * 2, "##");
         mvaddstr(PIT_HEIGHT + 1, x * 2, "##");
     }
+
     for (int y = 0; y <= PIT_HEIGHT + 1; y++) {
         mvaddstr(y, 0, "##");
         mvaddstr(y, (PIT_WIDTH + 1) * 2, "##");
     }
 
+    attroff(COLOR_PAIR(3));
+
+    attron(COLOR_PAIR(2));
     mvaddstr(food.y, food.x * 2, "**");
+    attroff(COLOR_PAIR(2));
+
     mvprintw(PIT_HEIGHT + 3, 0, "Length: %d / %d (Win)", length, win_length);
     mvprintw(PIT_HEIGHT + 4, 0, "Controls: Arrow keys or WASD, Q to quit");
 }
@@ -150,11 +169,20 @@ int check_game_state(const Point snake[], int length, int win_length) {
 
 
 void draw_snake(const Point snake[], int length) {
+    
+    attron(COLOR_PAIR(4));
+
     mvaddstr(snake[0].y, snake[0].x * 2, "()");
+
+    attroff(COLOR_PAIR(4));
+
+    attron(COLOR_PAIR(1));
 
     for (int i = 1; i < length; i++) {
         mvaddstr(snake[i].y, snake[i].x * 2, "[]");
     }
+
+    attroff(COLOR_PAIR(1));
 }
 
 /*
@@ -165,8 +193,12 @@ bool main_menu(void) {
     nodelay(stdscr, FALSE);
 
     clear();
+
+    attron(COLOR_PAIR(1));
     mvprintw(2, 17, "SNAKE");
     mvprintw(4, 16, "[][][]()");
+    attroff(COLOR_PAIR(1));
+
     mvprintw(7, 16, "1. Play");
     mvprintw(8, 16, "2. Quit");
     mvprintw(11, 9, "Press 1 or 2 to select.");
@@ -197,10 +229,22 @@ int select_difficulty(void) {
 
     clear();
     mvprintw(2, 13, "SELECT DIFFICULTY");
+
+    attron(COLOR_PAIR(1));
     mvprintw(5, 16, "1. Easy");
+    attroff(COLOR_PAIR(1));
+
+    attron(COLOR_PAIR(2));
     mvprintw(6, 16, "2. Normal");
+    attroff(COLOR_PAIR(2));
+
+    attron(COLOR_PAIR(6));
     mvprintw(7, 16, "3. Hard");
+    attroff(COLOR_PAIR(6));
+
+    attron(COLOR_PAIR(5));
     mvprintw(8, 16, "4. DEMON");
+    attroff(COLOR_PAIR(5));
     mvprintw(10, 9, "Press 1, 2, 3, or 4 to select.");
     refresh();
 
