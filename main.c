@@ -14,11 +14,19 @@
 #define HARD_SPEED 80000
 #define DEMON_SPEED 50000
 
+/*
+ * Primary Author: Ahmed Sohail
+ * Represents a position within the game board.
+ */
 typedef struct {
     int x;
     int y;
 } Point;
 
+/*
+ * Primary Author: Ahmed Sohail
+ * Represents the possible movement directions.
+ */
 typedef enum {
     UP,
     DOWN,
@@ -26,7 +34,10 @@ typedef enum {
     RIGHT
 } Direction;
 
-
+/*
+ * Primary Authors: Ashton Rader and Ahmed Sohail
+ * Initializes the ncurses terminal and defines color pairs
+ */
 void init_screen(void) {
     initscr();
     start_color();
@@ -47,7 +58,10 @@ void init_screen(void) {
     nodelay(stdscr, TRUE);
 }
 
-
+/*
+ * Primary Authors: Ashton Rader and Ahmed Sohail
+ * Draws the game border, food, length, and controls.
+ */
 void draw_board(Point food, int length, int win_length) {
     attron(COLOR_PAIR(3));
 
@@ -71,7 +85,10 @@ void draw_board(Point food, int length, int win_length) {
     mvprintw(PIT_HEIGHT + 4, 0, "Controls: Arrow keys or WASD, Q to quit");
 }
 
-
+/*
+ * Primary Author: Ahmed Sohail
+ * Initializes the snake's starting position, length, and direction.
+ */
 void init_snake(Point snake[], int *length, Direction *dir) {
     *length = INITIAL_LENGTH;
     *dir = RIGHT;
@@ -84,7 +101,10 @@ void init_snake(Point snake[], int *length, Direction *dir) {
     }
 }
 
-
+/*
+ * Primary Author: Ahmed Sohail
+ * Randomly generates food without overlapping the snake.
+ */
 void spawn_food(Point *food, const Point snake[], int length) {
     bool on_snake;
     do {
@@ -100,7 +120,10 @@ void spawn_food(Point *food, const Point snake[], int length) {
     } while (on_snake);
 }
 
-
+/*
+ * Primary Author: Ahmed Sohail
+ * Handles keyboard input and prevents direction reversal.
+ */
 void handle_input(Direction *dir, bool *running) {
     int ch = getch();
     switch (ch) {
@@ -126,7 +149,10 @@ void handle_input(Direction *dir, bool *running) {
     }
 }
 
-
+/*
+ * Primary Author: Ahmed Sohail
+ * Updates the snake's position and grows the snake when food is consumed.
+ */
 void update_snake(Point snake[], int *length, Direction dir, Point *food, bool *ate_food) {
     Point prev_tail = snake[*length - 1];
     *ate_food = false;
@@ -150,7 +176,10 @@ void update_snake(Point snake[], int *length, Direction dir, Point *food, bool *
     }
 }
 
-
+/*
+ * Primary Author: Ahmed Sohail
+ * Checks for wall collisions, self-collisions, and the win condition.
+ */
 int check_game_state(const Point snake[], int length, int win_length) {
     if (snake[0].x <= 0 || snake[0].x > PIT_WIDTH ||
         snake[0].y <= 0 || snake[0].y > PIT_HEIGHT) {
@@ -167,7 +196,10 @@ int check_game_state(const Point snake[], int length, int win_length) {
     return 0;
 }
 
-
+/*
+ * Primary Authors: Ashton Rader and Ahmed Sohail
+ * Draws the snake's head and body using separate colors.
+ */
 void draw_snake(const Point snake[], int length) {
     
     attron(COLOR_PAIR(4));
@@ -269,12 +301,13 @@ int select_difficulty(void) {
     }
 }
 
+
 /*
  * Primary Author: Ahmed Sohail
- * Refactored by: Ashton Rader
- * Runs a single game using the selected difficulty
+ * Refactored and extended by: Ashton Rader
+ * Runs a single game and returns the player's end-game menu selection.
  */
-void play_game(int speed) {
+int play_game(int speed) {
     Point snake[MAX_LENGTH];
     Point food;
     int length = 0;
@@ -328,14 +361,33 @@ void play_game(int speed) {
         mvprintw(5, 5, "Game ended. Final length: %d.", length);
     }
 
-    mvprintw(7, 5, "Press any key to exit...");
+    mvprintw(9, 13, "1. Play again.");
+    mvprintw(10, 13, "2. Main menu");
+    mvprintw(11, 13, "3. Quit");
+    mvprintw(14, 5, "Press 1, 2, or 3 to select");
     refresh();
-    getch();
+
+    while(true) {
+        int choice = getch();
+
+        if(choice == '1') {
+            return 1;
+        }
+
+        if(choice == '2') {
+            return 2;
+        }
+
+        if(choice == '3') {
+            return 3;
+        }
+    }
+    
 }
 
 /*
  * Primary Authors: Ahmed Sohail and Ashton Rader
- * Initializes the terminal and manages the overall program flow.
+ * Initializes the terminal and manages menus, difficulty, and replay.
  */
 int main(void) {
     srand((unsigned int)time(NULL));
@@ -347,13 +399,18 @@ int main(void) {
         return 1;
     }
 
-    if (!main_menu()) {
-        endwin();
-        return 0;
-    }
+    while (main_menu()) {
+        int speed = select_difficulty();
+        int choice;
 
-    int speed = select_difficulty();
-    play_game(speed);
+        do {
+            choice = play_game(speed);
+        } while (choice == 1);
+
+        if (choice == 3) {
+            break;
+        }
+    }
 
     endwin();
     return 0;
