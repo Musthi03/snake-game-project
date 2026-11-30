@@ -225,7 +225,12 @@ int select_difficulty(void) {
     }
 }
 
-int main(void) {
+/*
+ * Primary Author: Ahmed Sohail
+ * Refactored by: Ashton Rader
+ * Runs a single game using the selected difficulty
+ */
+void play_game(int speed) {
     Point snake[MAX_LENGTH];
     Point food;
     int length = 0;
@@ -235,21 +240,6 @@ int main(void) {
     bool ate_food = false;
     int status = 0;
 
-    srand((unsigned int)time(NULL));
-    init_screen();
-
-    if (LINES < PIT_HEIGHT + 5 || COLS < (PIT_WIDTH +2) * 2) {
-        endwin();
-        printf("Terminal is too small. Please enlarge your terminal.\n");
-        return 1;
-    }
-
-    if (!main_menu()) {
-        endwin();
-        return 0;
-    }
-
-    int speed = select_difficulty();
     nodelay(stdscr, TRUE);
     clear();
 
@@ -261,10 +251,10 @@ int main(void) {
     refresh();
     usleep(speed);
 
-    while (running) {
+    while(running) {
         handle_input(&dir, &running);
 
-        if (!running) {
+        if(!running) {
             break;
         }
 
@@ -275,25 +265,52 @@ int main(void) {
         draw_board(food, length, win_length);
         draw_snake(snake, length);
         refresh();
-
-        if (status != 0) {
+        
+        if(status != 0) {
             break;
         }
+
         usleep(speed);
     }
 
     nodelay(stdscr, FALSE);
     clear();
-    if (status == 1) {
+
+    if(status == 1) {
         mvprintw(5, 5, "YOU WIN! Reached target length %d.", length);
     } else if (status == -1) {
         mvprintw(5, 5, "GAME OVER! Final length: %d.", length);
     } else {
         mvprintw(5, 5, "Game ended. Final length: %d.", length);
     }
+
     mvprintw(7, 5, "Press any key to exit...");
     refresh();
     getch();
+}
+
+/*
+ * Primary Authors: Ahmed Sohail and Ashton Rader
+ * Initializes the terminal and manages the overall program flow.
+ */
+int main(void) {
+    srand((unsigned int)time(NULL));
+    init_screen();
+
+    if (LINES < PIT_HEIGHT + 5 || COLS < (PIT_WIDTH + 2) * 2) {
+        endwin();
+        printf("Terminal is too small. Please enlarge your terminal.\n");
+        return 1;
+    }
+
+    if (!main_menu()) {
+        endwin();
+        return 0;
+    }
+
+    int speed = select_difficulty();
+    play_game(speed);
+
     endwin();
     return 0;
 }
