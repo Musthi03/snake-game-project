@@ -13,17 +13,20 @@
 typedef struct {
     int x;
     int y;
-} Point;
+} Point:
 
-typedef enum {
+typedef enum{
     UP,
     DOWN,
     LEFT,
     RIGHT
 } Direction;
 
-
-void init_screen(void) {
+/*
+* partner name:[Ahmed]
+* Funtinality: Initiliazes ncurses for non-blocking keyboard input and hidden cursor
+*/
+void init_screen(void){
     initscr();
     cbreak();
     noecho();
@@ -31,168 +34,21 @@ void init_screen(void) {
     keypad(stdscr, TRUE);
     nodelay(stdscr, TRUE);
 }
-
-
-void draw_board(Point food, int length, int win_length) {
-    for (int x = 0; x <= PIT_WIDTH + 1; x++) {
+/*
+*Partner name: [Ahmed]
+Functinality: Drwas the visible border around the snake pit and displays the food and score
+*/
+void draw_board(Point food, int length, int win_length){
+    for (int x = 0; x <= PIT_WIDTH + 1; x++){
         mvaddch(0, x, '#');
         mvaddch(PIT_HEIGHT + 1, x, '#');
     }
-    for (int y = 0; y <= PIT_HEIGHT + 1; y++) {
+    for(int y = 0; y <= PIT_HEIGHT + 1; y++){
         mvaddch(y, 0, '#');
-        mvaddch(y, PIT_WIDTH + 1, '#');
+        mvaddch(PIT_HEIGHT + 1,'#');
     }
     mvaddch(food.y, food.x, '*');
-    mvprintw(PIT_HEIGHT + 3, 0, "Length: %d / %d (Win)", length, win_length);
+    mvprintw(PIT_HEIGHT + 3, 0,"length: %d / %d(win)",length,win_length);
     mvprintw(PIT_HEIGHT + 4, 0, "Controls: Arrow keys or WASD, Q to quit");
-}
 
-
-void init_snake(Point snake[], int *length, Direction *dir) {
-    *length = INITIAL_LENGTH;
-    *dir = RIGHT;
-    int start_x = PIT_WIDTH / 2;
-    int start_y = PIT_HEIGHT / 2;
-
-    for (int i = 0; i < *length; i++) {
-        snake[i].x = start_x - i;
-        snake[i].y = start_y;
-    }
-}
-
-
-void spawn_food(Point *food, const Point snake[], int length) {
-    bool on_snake;
-    do {
-        on_snake = false;
-        food->x = (rand() % PIT_WIDTH) + 1;
-        food->y = (rand() % PIT_HEIGHT) + 1;
-        for (int i = 0; i < length; i++) {
-            if (snake[i].x == food->x && snake[i].y == food->y) {
-                on_snake = true;
-                break;
-            }
-        }
-    } while (on_snake);
-}
-
-
-void handle_input(Direction *dir, bool *running) {
-    int ch = getch();
-    switch (ch) {
-        case KEY_UP:
-        case 'w':
-            if (*dir != DOWN) *dir = UP;
-            break;
-        case KEY_DOWN:
-        case 's':
-            if (*dir != UP) *dir = DOWN;
-            break;
-        case KEY_LEFT:
-        case 'a':
-            if (*dir != RIGHT) *dir = LEFT;
-            break;
-        case KEY_RIGHT:
-        case 'd':
-            if (*dir != LEFT) *dir = RIGHT;
-            break;
-        case 'q':
-            *running = false;
-            break;
-    }
-}
-
-
-void update_snake(Point snake[], int *length, Direction dir, Point *food, bool *ate_food) {
-    Point prev_tail = snake[*length - 1];
-    *ate_food = false;
-
-    for (int i = *length - 1; i > 0; i--) {
-        snake[i] = snake[i - 1];
-    }
-
-    if (dir == UP) snake[0].y--;
-    if (dir == DOWN) snake[0].y++;
-    if (dir == LEFT) snake[0].x--;
-    if (dir == RIGHT) snake[0].x++;
-
-    if (snake[0].x == food->x && snake[0].y == food->y) {
-        if (*length < MAX_LENGTH) {
-            snake[*length] = prev_tail;
-            (*length)++;
-        }
-        *ate_food = true;
-        spawn_food(food, snake, *length);
-    }
-}
-
-
-int check_game_state(const Point snake[], int length, int win_length) {
-    if (snake[0].x <= 0 || snake[0].x > PIT_WIDTH ||
-        snake[0].y <= 0 || snake[0].y > PIT_HEIGHT) {
-        return -1; // Loss: hit wall
-    }
-    for (int i = 1; i < length; i++) {
-        if (snake[0].x == snake[i].x && snake[0].y == snake[i].y) {
-            return -1; // Loss: hit self
-        }
-    }
-    if (length >= win_length) {
-        return 1; // Win
-    }
-    return 0;
-}
-
-
-void draw_snake(const Point snake[], int length) {
-    mvaddch(snake[0].y, snake[0].x, 'O');
-    for (int i = 1; i < length; i++) {
-        mvaddch(snake[i].y, snake[i].x, 'o');
-    }
-}
-
-
-int main(void) {
-    Point snake[MAX_LENGTH];
-    Point food;
-    int length = 0;
-    int win_length = (2 * (PIT_WIDTH + PIT_HEIGHT)) / 2;
-    Direction dir = RIGHT;
-    bool running = true;
-    bool ate_food = false;
-    int status = 0;
-
-    srand((unsigned int)time(NULL));
-    init_screen();
-    init_snake(snake, &length, &dir);
-    spawn_food(&food, snake, length);
-
-    while (running) {
-        handle_input(&dir, &running);
-        update_snake(snake, &length, dir, &food, &ate_food);
-        status = check_game_state(snake, length, win_length);
-
-        clear();
-        draw_board(food, length, win_length);
-        draw_snake(snake, length);
-        refresh();
-
-        if (status != 0) {
-            break;
-        }
-        usleep(SPEED_US);
-    }
-
-    nodelay(stdscr, FALSE);
-    clear();
-    if (status == 1) {
-        mvprintw(5, 5, "YOU WIN! Reached target length %d.", length);
-    } else if (status == -1) {
-        mvprintw(5, 5, "GAME OVER! Final length: %d.", length);
-    }
-    mvprintw(7, 5, "Press any key to exit...");
-    refresh();
-    getch();
-    endwin();
-    return 0;
 }
