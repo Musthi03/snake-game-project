@@ -13,6 +13,7 @@
 #define NORMAL_SPEED 110000
 #define HARD_SPEED 80000
 #define DEMON_SPEED 50000
+#define FOOD_SPAWN_DELAY 2
 
 /*
 - Primary Author: Ahmed Sohail
@@ -60,9 +61,9 @@ void init_screen(void) {
 
 /*
 - Primary Authors: Ashton Rader and Ahmed Sohail
-- Draws the game border, food, length, and controls.
+- Draws the game border, active food, length, and controls.
  */
-void draw_board(Point food, int length, int win_length) {
+void draw_board(Point food, bool food_active, int length, int win_length) {
     attron(COLOR_PAIR(3));
 
     for (int x = 0; x <= PIT_WIDTH + 1; x++) {
@@ -77,9 +78,11 @@ void draw_board(Point food, int length, int win_length) {
 
     attroff(COLOR_PAIR(3));
 
-    attron(COLOR_PAIR(2));
-    mvaddstr(food.y, food.x * 2, "**");
-    attroff(COLOR_PAIR(2));
+    if (food_active) {
+        attron(COLOR_PAIR(2));
+        mvaddstr(food.y, food.x * 2, "**");
+        attroff(COLOR_PAIR(2));
+    }
 
     mvprintw(PIT_HEIGHT + 3, 0, "Length: %d / %d (Win)", length, win_length);
     mvprintw(PIT_HEIGHT + 4, 0, "Controls: Arrow keys or WASD, Q to quit");
@@ -122,6 +125,18 @@ void spawn_food(Point *food, const Point snake[], int length) {
 
 /*
 - Primary Author: Ahmed Sohail
+- Spawns food once the scheduled spawn timestamp is reached.
+ */
+void update_food_spawn(Point *food, const Point snake[], int length,
+                       bool *food_active, time_t *next_spawn_time) {
+    if (!(*food_active) && time(NULL) >= *next_spawn_time) {
+        spawn_food(food, snake, length);
+        *food_active = true;
+    }
+}
+
+/*
+- Primary Author: Ahmed Sohail
 - Handles keyboard input and prevents direction reversal.
  */
 void handle_input(Direction *dir, bool *running) {
@@ -151,9 +166,10 @@ void handle_input(Direction *dir, bool *running) {
 
 /*
 - Primary Author: Ahmed Sohail
-- Updates the snake's position and grows the snake when food is consumed.
+- Updates the snake's position and grows the snake when active food is consumed.
  */
-void update_snake(Point snake[], int *length, Direction dir, Point *food, bool *ate_food) {
+void update_snake(Point snake[], int *length, Direction dir, Point *food,
+                  bool *food_active, time_t *next_spawn_time, bool *ate_food) {
     Point prev_tail = snake[*length - 1];
     *ate_food = false;
 
@@ -166,13 +182,14 @@ void update_snake(Point snake[], int *length, Direction dir, Point *food, bool *
     if (dir == LEFT) snake[0].x--;
     if (dir == RIGHT) snake[0].x++;
 
-    if (snake[0].x == food->x && snake[0].y == food->y) {
+    if (*food_active && snake[0].x == food->x && snake[0].y == food->y) {
         if (*length < MAX_LENGTH) {
             snake[*length] = prev_tail;
             (*length)++;
         }
         *ate_food = true;
-        spawn_food(food, snake, *length);
+        *food_active = false;
+        *next_spawn_time = time(NULL) + FOOD_SPAWN_DELAY;
     }
 }
 
@@ -298,21 +315,22 @@ int select_difficulty(void) {
  */
 int play_game(int speed) {
     Point snake[MAX_LENGTH];
-    Point food;
+    Point food = {0, 0};
     int length = 0;
     int win_length = (2 * (PIT_WIDTH + PIT_HEIGHT)) / 2;
     Direction dir = RIGHT;
     bool running = true;
     bool ate_food = false;
+    bool food_active = false;
+    time_t next_spawn_time = time(NULL) + FOOD_SPAWN_DELAY;
     int status = 0;
 
     nodelay(stdscr, TRUE);
     clear();
 
     init_snake(snake, &length, &dir);
-    spawn_food(&food, snake, length);
 
-    draw_board(food, length, win_length);
+    draw_board(food, food_active, length, win_length);
     draw_snake(snake, length);
     refresh();
     usleep(speed);
@@ -324,11 +342,12 @@ int play_game(int speed) {
             break;
         }
 
-        update_snake(snake, &length, dir, &food, &ate_food);
+        update_food_spawn(&food, snake, length, &food_active, &next_spawn_time);
+        update_snake(snake, &length, dir, &food, &food_active, &next_spawn_time, &ate_food);
         status = check_game_state(snake, length, win_length);
 
         erase();
-        draw_board(food, length, win_length);
+        draw_board(food, food_active, length, win_length);
         draw_snake(snake, length);
         refresh();
 
