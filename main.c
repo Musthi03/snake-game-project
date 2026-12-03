@@ -9,9 +9,9 @@
 #define PIT_HEIGHT 20
 #define INITIAL_LENGTH 3
 #define MAX_LENGTH 400
-#define EASY_SPEED 150000
-#define NORMAL_SPEED 110000
-#define HARD_SPEED 80000
+#define EASY_SPEED 250000
+#define NORMAL_SPEED 200000
+#define HARD_SPEED 100000
 #define DEMON_SPEED 50000
 #define FOOD_SPAWN_DELAY 2
 
@@ -137,26 +137,29 @@ void update_food_spawn(Point *food, const Point snake[], int length,
 
 /*
 - Primary Author: Ahmed Sohail
-- Handles keyboard input and prevents direction reversal.
- */
-void handle_input(Direction *dir, bool *running) {
+- Modified by: Ashton Rader
+- Processes keyboard input independently of snake movement
+  while preventing direction reversal.
+*/
+void handle_input(Direction dir, Direction *next_dir, bool *running) {
     int ch = getch();
+
     switch (ch) {
         case KEY_UP:
         case 'w':
-            if (*dir != DOWN) *dir = UP;
+            if (dir != DOWN) *next_dir = UP;
             break;
         case KEY_DOWN:
         case 's':
-            if (*dir != UP) *dir = DOWN;
+            if (dir != UP) *next_dir = DOWN;
             break;
         case KEY_LEFT:
         case 'a':
-            if (*dir != RIGHT) *dir = LEFT;
+            if (dir != RIGHT) *next_dir = LEFT;
             break;
         case KEY_RIGHT:
         case 'd':
-            if (*dir != LEFT) *dir = RIGHT;
+            if (dir != LEFT) *next_dir = RIGHT;
             break;
         case 'q':
             *running = false;
@@ -340,7 +343,8 @@ int play_game(int speed) {
     clear();
 
     init_snake(snake, &length, &dir);
-
+    Direction next_dir = dir;
+    
     draw_board(food, food_active, length, win_length);
     draw_snake(snake, length);
     refresh();
@@ -348,14 +352,16 @@ int play_game(int speed) {
     long long last_move_time = get_time_us();
 
     while (running) {
+        handle_input(dir, &next_dir, &running);
+
+        if (!running) {
+            break;
+        }
+
         long long current_time = get_time_us();
 
         if (current_time - last_move_time >= speed) {
-            handle_input(&dir, &running);
-
-            if (!running) {
-                break;
-            }
+            dir = next_dir;
 
             update_food_spawn(&food, snake, length, &food_active, &next_spawn_time);
             update_snake(snake, &length, dir, &food, &food_active, &next_spawn_time, &ate_food);
