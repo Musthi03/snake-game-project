@@ -309,6 +309,17 @@ int select_difficulty(void) {
 }
 
 /*
+- Primary Author: Ashton Rader
+- Returns the current time in microseconds.
+*/
+long long get_time_us(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+
+    return (long long)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
+}
+
+/*
 - Primary Author: Ahmed Sohail
 - Refactored and extended by: Ashton Rader
 - Runs a single game and returns the player's end-game menu selection.
@@ -333,29 +344,36 @@ int play_game(int speed) {
     draw_board(food, food_active, length, win_length);
     draw_snake(snake, length);
     refresh();
-    usleep(speed);
+
+    long long last_move_time = get_time_us();
 
     while (running) {
-        handle_input(&dir, &running);
+        long long current_time = get_time_us();
 
-        if (!running) {
-            break;
+        if (current_time - last_move_time >= speed) {
+            handle_input(&dir, &running);
+
+            if (!running) {
+                break;
+            }
+
+            update_food_spawn(&food, snake, length, &food_active, &next_spawn_time);
+            update_snake(snake, &length, dir, &food, &food_active, &next_spawn_time, &ate_food);
+            status = check_game_state(snake, length, win_length);
+
+            erase();
+            draw_board(food, food_active, length, win_length);
+            draw_snake(snake, length);
+            refresh();
+
+            last_move_time = current_time;
+
+            if (status != 0) {
+                break;
+            }
         }
 
-        update_food_spawn(&food, snake, length, &food_active, &next_spawn_time);
-        update_snake(snake, &length, dir, &food, &food_active, &next_spawn_time, &ate_food);
-        status = check_game_state(snake, length, win_length);
-
-        erase();
-        draw_board(food, food_active, length, win_length);
-        draw_snake(snake, length);
-        refresh();
-
-        if (status != 0) {
-            break;
-        }
-
-        usleep(speed);
+        usleep(1000);
     }
 
     nodelay(stdscr, FALSE);
