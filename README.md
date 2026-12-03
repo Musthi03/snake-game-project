@@ -1,1 +1,1 @@
-# snake-game-project
+# snake game project
