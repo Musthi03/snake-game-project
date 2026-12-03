@@ -9,11 +9,16 @@
 #define PIT_HEIGHT 20
 #define INITIAL_LENGTH 3
 #define MAX_LENGTH 400
+
+// movement intervals in microseconds for each difficulty
 #define EASY_SPEED 250000
 #define NORMAL_SPEED 200000
 #define HARD_SPEED 100000
 #define DEMON_SPEED 50000
+
+// food spawning delay and lifetime in seconds
 #define FOOD_SPAWN_DELAY 2
+#define FOOD_LIFETIME 8
 
 /*
 - Primary Author: Ahmed Sohail
@@ -56,6 +61,7 @@ void init_screen(void) {
     noecho();
     curs_set(0);
     keypad(stdscr, TRUE);
+    // allows the game to continue without waiting for a key press
     nodelay(stdscr, TRUE);
 }
 
@@ -66,6 +72,7 @@ void init_screen(void) {
 void draw_board(Point food, bool food_active, int length, int win_length) {
     attron(COLOR_PAIR(3));
 
+    // use two terminal characters per space so proportions of game are better
     for (int x = 0; x <= PIT_WIDTH + 1; x++) {
         mvaddstr(0, x * 2, "##");
         mvaddstr(PIT_HEIGHT + 1, x * 2, "##");
@@ -125,13 +132,28 @@ void spawn_food(Point *food, const Point snake[], int length) {
 
 /*
 - Primary Author: Ahmed Sohail
+- Expires active food after FOOD_LIFETIME seconds and schedules the next spawn.
+ */
+void update_food_expiration(bool *food_active, time_t food_spawned_at,
+                            time_t *next_spawn_time) {
+    // Expire uncollected food once its lifetime elapses so stale food cannot be eaten
+    if (*food_active && difftime(time(NULL), food_spawned_at) >= FOOD_LIFETIME) {
+        *food_active = false;
+        *next_spawn_time = time(NULL) + FOOD_SPAWN_DELAY;
+    }
+}
+
+/*
+- Primary Author: Ahmed Sohail
 - Spawns food once the scheduled spawn timestamp is reached.
  */
 void update_food_spawn(Point *food, const Point snake[], int length,
-                       bool *food_active, time_t *next_spawn_time) {
+                       bool *food_active, time_t *food_spawned_at,
+                       time_t *next_spawn_time) {
     if (!(*food_active) && time(NULL) >= *next_spawn_time) {
         spawn_food(food, snake, length);
         *food_active = true;
+        *food_spawned_at = time(NULL);
     }
 }
 
@@ -144,6 +166,7 @@ void update_food_spawn(Point *food, const Point snake[], int length,
 void handle_input(Direction dir, Direction *next_dir, bool *running) {
     int ch = getch();
 
+    // validates requested directions versus the snake's current direction
     switch (ch) {
         case KEY_UP:
         case 'w':
@@ -173,9 +196,12 @@ void handle_input(Direction dir, Direction *next_dir, bool *running) {
  */
 void update_snake(Point snake[], int *length, Direction dir, Point *food,
                   bool *food_active, time_t *next_spawn_time, bool *ate_food) {
+
+    // save the previous tail position in case the snake grows              
     Point prev_tail = snake[*length - 1];
     *ate_food = false;
 
+    // shifts each body segment to the position of the segment in front of it
     for (int i = *length - 1; i > 0; i--) {
         snake[i] = snake[i - 1];
     }
@@ -317,6 +343,7 @@ int select_difficulty(void) {
 */
 long long get_time_us(void) {
     struct timespec ts;
+    // use monotonic clock to avoid time affecting movement
     clock_gettime(CLOCK_MONOTONIC, &ts);
 
     return (long long)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
@@ -331,11 +358,13 @@ int play_game(int speed) {
     Point snake[MAX_LENGTH];
     Point food = {0, 0};
     int length = 0;
+    // win the game when snake length is half of the board's perimeter
     int win_length = (2 * (PIT_WIDTH + PIT_HEIGHT)) / 2;
     Direction dir = RIGHT;
     bool running = true;
     bool ate_food = false;
     bool food_active = false;
+    time_t food_spawned_at = 0;
     time_t next_spawn_time = time(NULL) + FOOD_SPAWN_DELAY;
     int status = 0;
 
@@ -343,6 +372,8 @@ int play_game(int speed) {
     clear();
 
     init_snake(snake, &length, &dir);
+
+    // stores requested direction separately from the current one
     Direction next_dir = dir;
     
     draw_board(food, food_active, length, win_length);
@@ -352,6 +383,7 @@ int play_game(int speed) {
     long long last_move_time = get_time_us();
 
     while (running) {
+        // process keyboard input separately from movement
         handle_input(dir, &next_dir, &running);
 
         if (!running) {
@@ -360,10 +392,13 @@ int play_game(int speed) {
 
         long long current_time = get_time_us();
 
+        // only move the snake once the selected movement interval passes
         if (current_time - last_move_time >= speed) {
             dir = next_dir;
 
-            update_food_spawn(&food, snake, length, &food_active, &next_spawn_time);
+            // Check expiration before spawning or eating so expired food disappears on time
+            update_food_expiration(&food_active, food_spawned_at, &next_spawn_time);
+            update_food_spawn(&food, snake, length, &food_active, &food_spawned_at, &next_spawn_time);
             update_snake(snake, &length, dir, &food, &food_active, &next_spawn_time, &ate_food);
             status = check_game_state(snake, length, win_length);
 
@@ -382,6 +417,7 @@ int play_game(int speed) {
         usleep(1000);
     }
 
+    // waits for the player to press a key before continuing
     nodelay(stdscr, FALSE);
     clear();
 
@@ -422,6 +458,7 @@ int main(void) {
     srand((unsigned int)time(NULL));
     init_screen();
 
+    // makes sure the terminal is large enough to display the board and controls
     if (LINES < PIT_HEIGHT + 5 || COLS < (PIT_WIDTH + 2) * 2) {
         endwin();
         printf("Terminal is too small. Please enlarge your terminal.\n");
@@ -432,6 +469,7 @@ int main(void) {
         int speed = select_difficulty();
         int choice;
 
+        // replay the game with same difficulty until player selects another option
         do {
             choice = play_game(speed);
         } while (choice == 1);
