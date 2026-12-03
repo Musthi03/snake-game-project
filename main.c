@@ -9,10 +9,14 @@
 #define PIT_HEIGHT 20
 #define INITIAL_LENGTH 3
 #define MAX_LENGTH 400
-#define EASY_SPEED 150000
-#define NORMAL_SPEED 110000
-#define HARD_SPEED 80000
+
+// movement intervals in microseconds for each difficulty
+#define EASY_SPEED 250000
+#define NORMAL_SPEED 200000
+#define HARD_SPEED 100000
 #define DEMON_SPEED 50000
+
+// food spawning delay and lifetime in seconds
 #define FOOD_SPAWN_DELAY 2
 #define FOOD_LIFETIME 8
 
@@ -57,6 +61,7 @@ void init_screen(void) {
     noecho();
     curs_set(0);
     keypad(stdscr, TRUE);
+    // allows the game to continue without waiting for a key press
     nodelay(stdscr, TRUE);
 }
 
@@ -67,6 +72,7 @@ void init_screen(void) {
 void draw_board(Point food, bool food_active, int length, int win_length) {
     attron(COLOR_PAIR(3));
 
+    // use two terminal characters per space so proportions of game are better
     for (int x = 0; x <= PIT_WIDTH + 1; x++) {
         mvaddstr(0, x * 2, "##");
         mvaddstr(PIT_HEIGHT + 1, x * 2, "##");
@@ -153,26 +159,30 @@ void update_food_spawn(Point *food, const Point snake[], int length,
 
 /*
 - Primary Author: Ahmed Sohail
-- Handles keyboard input and prevents direction reversal.
- */
-void handle_input(Direction *dir, bool *running) {
+- Modified by: Ashton Rader
+- Processes keyboard input independently of snake movement
+  while preventing direction reversal.
+*/
+void handle_input(Direction dir, Direction *next_dir, bool *running) {
     int ch = getch();
+
+    // validates requested directions versus the snake's current direction
     switch (ch) {
         case KEY_UP:
         case 'w':
-            if (*dir != DOWN) *dir = UP;
+            if (dir != DOWN) *next_dir = UP;
             break;
         case KEY_DOWN:
         case 's':
-            if (*dir != UP) *dir = DOWN;
+            if (dir != UP) *next_dir = DOWN;
             break;
         case KEY_LEFT:
         case 'a':
-            if (*dir != RIGHT) *dir = LEFT;
+            if (dir != RIGHT) *next_dir = LEFT;
             break;
         case KEY_RIGHT:
         case 'd':
-            if (*dir != LEFT) *dir = RIGHT;
+            if (dir != LEFT) *next_dir = RIGHT;
             break;
         case 'q':
             *running = false;
@@ -186,9 +196,12 @@ void handle_input(Direction *dir, bool *running) {
  */
 void update_snake(Point snake[], int *length, Direction dir, Point *food,
                   bool *food_active, time_t *next_spawn_time, bool *ate_food) {
+
+    // save the previous tail position in case the snake grows              
     Point prev_tail = snake[*length - 1];
     *ate_food = false;
 
+    // shifts each body segment to the position of the segment in front of it
     for (int i = *length - 1; i > 0; i--) {
         snake[i] = snake[i - 1];
     }
@@ -325,6 +338,18 @@ int select_difficulty(void) {
 }
 
 /*
+- Primary Author: Ashton Rader
+- Returns the current time in microseconds.
+*/
+long long get_time_us(void) {
+    struct timespec ts;
+    // use monotonic clock to avoid time affecting movement
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+
+    return (long long)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
+}
+
+/*
 - Primary Author: Ahmed Sohail
 - Refactored and extended by: Ashton Rader
 - Runs a single game and returns the player's end-game menu selection.
@@ -333,6 +358,7 @@ int play_game(int speed) {
     Point snake[MAX_LENGTH];
     Point food = {0, 0};
     int length = 0;
+    // win the game when snake length is half of the board's perimeter
     int win_length = (2 * (PIT_WIDTH + PIT_HEIGHT)) / 2;
     Direction dir = RIGHT;
     bool running = true;
@@ -347,36 +373,51 @@ int play_game(int speed) {
 
     init_snake(snake, &length, &dir);
 
+    // stores requested direction separately from the current one
+    Direction next_dir = dir;
+    
     draw_board(food, food_active, length, win_length);
     draw_snake(snake, length);
     refresh();
-    usleep(speed);
+
+    long long last_move_time = get_time_us();
 
     while (running) {
-        handle_input(&dir, &running);
+        // process keyboard input separately from movement
+        handle_input(dir, &next_dir, &running);
 
         if (!running) {
             break;
         }
 
-        // Check expiration before spawning or eating so expired food disappears on time
-        update_food_expiration(&food_active, food_spawned_at, &next_spawn_time);
-        update_food_spawn(&food, snake, length, &food_active, &food_spawned_at, &next_spawn_time);
-        update_snake(snake, &length, dir, &food, &food_active, &next_spawn_time, &ate_food);
-        status = check_game_state(snake, length, win_length);
+        long long current_time = get_time_us();
 
-        erase();
-        draw_board(food, food_active, length, win_length);
-        draw_snake(snake, length);
-        refresh();
+        // only move the snake once the selected movement interval passes
+        if (current_time - last_move_time >= speed) {
+            dir = next_dir;
 
-        if (status != 0) {
-            break;
+            // Check expiration before spawning or eating so expired food disappears on time
+            update_food_expiration(&food_active, food_spawned_at, &next_spawn_time);
+            update_food_spawn(&food, snake, length, &food_active, &food_spawned_at, &next_spawn_time);
+            update_snake(snake, &length, dir, &food, &food_active, &next_spawn_time, &ate_food);
+            status = check_game_state(snake, length, win_length);
+
+            erase();
+            draw_board(food, food_active, length, win_length);
+            draw_snake(snake, length);
+            refresh();
+
+            last_move_time = current_time;
+
+            if (status != 0) {
+                break;
+            }
         }
 
-        usleep(speed);
+        usleep(1000);
     }
 
+    // waits for the player to press a key before continuing
     nodelay(stdscr, FALSE);
     clear();
 
@@ -417,6 +458,7 @@ int main(void) {
     srand((unsigned int)time(NULL));
     init_screen();
 
+    // makes sure the terminal is large enough to display the board and controls
     if (LINES < PIT_HEIGHT + 5 || COLS < (PIT_WIDTH + 2) * 2) {
         endwin();
         printf("Terminal is too small. Please enlarge your terminal.\n");
@@ -427,6 +469,7 @@ int main(void) {
         int speed = select_difficulty();
         int choice;
 
+        // replay the game with same difficulty until player selects another option
         do {
             choice = play_game(speed);
         } while (choice == 1);
