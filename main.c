@@ -14,6 +14,7 @@
 #define HARD_SPEED 80000
 #define DEMON_SPEED 50000
 #define FOOD_SPAWN_DELAY 2
+#define FOOD_LIFETIME 8
 
 /*
 - Primary Author: Ahmed Sohail
@@ -125,13 +126,28 @@ void spawn_food(Point *food, const Point snake[], int length) {
 
 /*
 - Primary Author: Ahmed Sohail
+- Expires active food after FOOD_LIFETIME seconds and schedules the next spawn.
+ */
+void update_food_expiration(bool *food_active, time_t food_spawned_at,
+                            time_t *next_spawn_time) {
+    // Expire uncollected food once its lifetime elapses so stale food cannot be eaten
+    if (*food_active && difftime(time(NULL), food_spawned_at) >= FOOD_LIFETIME) {
+        *food_active = false;
+        *next_spawn_time = time(NULL) + FOOD_SPAWN_DELAY;
+    }
+}
+
+/*
+- Primary Author: Ahmed Sohail
 - Spawns food once the scheduled spawn timestamp is reached.
  */
 void update_food_spawn(Point *food, const Point snake[], int length,
-                       bool *food_active, time_t *next_spawn_time) {
+                       bool *food_active, time_t *food_spawned_at,
+                       time_t *next_spawn_time) {
     if (!(*food_active) && time(NULL) >= *next_spawn_time) {
         spawn_food(food, snake, length);
         *food_active = true;
+        *food_spawned_at = time(NULL);
     }
 }
 
@@ -322,6 +338,7 @@ int play_game(int speed) {
     bool running = true;
     bool ate_food = false;
     bool food_active = false;
+    time_t food_spawned_at = 0;
     time_t next_spawn_time = time(NULL) + FOOD_SPAWN_DELAY;
     int status = 0;
 
@@ -342,7 +359,9 @@ int play_game(int speed) {
             break;
         }
 
-        update_food_spawn(&food, snake, length, &food_active, &next_spawn_time);
+        // Check expiration before spawning or eating so expired food disappears on time
+        update_food_expiration(&food_active, food_spawned_at, &next_spawn_time);
+        update_food_spawn(&food, snake, length, &food_active, &food_spawned_at, &next_spawn_time);
         update_snake(snake, &length, dir, &food, &food_active, &next_spawn_time, &ate_food);
         status = check_game_state(snake, length, win_length);
 
